@@ -1,0 +1,10 @@
+{
+  "name": "Smart Krishi AI — স্মার্ট কৃষি এআই",
+  "short_name": "Smart Krishi",
+  "description": "বাংলাদেশের কৃষকদের জন্য ১০০% যাচাইকৃত ডাটা-ভিত্তিক স্মার্ট কৃষি ও খামার ব্যবস্থাপনা প্ল্যাটফর্ম",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6faf7",
+  "theme_color": "#15803d",
+  "lang": "bn"
+}
