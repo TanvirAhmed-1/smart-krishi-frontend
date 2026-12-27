@@ -113,7 +113,7 @@ export async function POST(req: Request) {
   const defaultUpazilaId = parsedBody.locationContext?.upazilaId || '1';
   const tools = createSmartKrishiTools(defaultUpazilaId);
   const googleProvider = createGoogleGenerativeAI({ apiKey });
-  const modelId = (process.env.GOOGLE_AI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+  const modelId = (process.env.GOOGLE_AI_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
 
   try {
     const modelMessages = await convertToModelMessages(uiMessages, { tools });

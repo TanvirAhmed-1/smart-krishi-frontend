@@ -22,7 +22,7 @@ export default function robots(): MetadataRoute.Robots {
           '/privacy-policy',
           '/terms',
         ],
-        disallow: ['/admin', '/dashboard', '/farms', '/auth', '/profile', '/data-sources', '/api/'],
+        disallow: ['/admin', '/dashboard', '/farms', '/login', '/register', '/profile', '/data-sources', '/api/'],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
