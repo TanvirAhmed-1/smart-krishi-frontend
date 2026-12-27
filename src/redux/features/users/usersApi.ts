@@ -16,7 +16,7 @@ export const usersApi = baseApi.injectEndpoints({
         method: "PATCH",
         body,
       }),
-      invalidatesTags: ["Profile"],
+      invalidatesTags: ["Profile", "Notifications"],
     }),
     getFavorites: builder.query<{ favoriteCrops: string[]; data: any[] }, void>({
       query: () => "/users/favorites",
@@ -30,7 +30,7 @@ export const usersApi = baseApi.injectEndpoints({
         url: `/users/favorites/${cropSlug}`,
         method: "POST",
       }),
-      invalidatesTags: ["Profile"],
+      invalidatesTags: ["Profile", "Notifications"],
     }),
   }),
 });

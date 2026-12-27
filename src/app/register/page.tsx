@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { UserPlus } from 'lucide-react';
 import { LocationSelector } from '@/components/LocationSelector';
+import { baseApi } from '@/redux/api/baseApi';
 import { useAppDispatch, useAppSelector } from '@/redux/hook';
 import { useRegisterMutation } from '@/redux/features/auth/authApi';
 import { setUser } from '@/redux/features/auth/authSlice';
@@ -36,6 +37,7 @@ export default function RegisterPage() {
         upazilaId: location.upazilaId,
         farmingType,
       }).unwrap();
+      dispatch(baseApi.util.resetApiState());
       dispatch(setUser({ user: res.user, token: res.token }));
       router.push('/dashboard');
     } catch (err: any) {

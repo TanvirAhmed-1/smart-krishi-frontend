@@ -5,8 +5,10 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Bell,
   Bot,
   Calculator,
+  CheckCircle2,
   Droplets,
   Heart,
   MessageSquarePlus,
@@ -28,7 +30,17 @@ import { formatBdt, formatBnNumber, formatFloodRiskBn, formatSeasonBn, formatSoi
 import { useAppDispatch, useAppSelector } from '@/redux/hook';
 import { updateAuthUser } from '@/redux/features/auth/authSlice';
 import { useGetCropsQuery } from '@/redux/features/crops/cropsApi';
-import { useGetFarmsQuery } from '@/redux/features/farms/farmsApi';
+import {
+  useGetFarmCropsQuery,
+  useGetFarmsQuery,
+  useGetSavedTasksQuery,
+  useStartCultivationMutation,
+  useUpdateTaskStatusMutation,
+} from '@/redux/features/farms/farmsApi';
+import {
+  useGetNotificationsQuery,
+  useMarkNotificationReadMutation,
+} from '@/redux/features/notifications/notificationsApi';
 import { useGetCropRecommendationsQuery } from '@/redux/features/recommendations/recommendationsApi';
 import {
   useCreateReviewMutation,
@@ -54,6 +66,9 @@ export default function DashboardPage() {
     unit: 'bigha',
   });
   const { data: farmsRes } = useGetFarmsQuery();
+  const { data: farmCropsRes } = useGetFarmCropsQuery();
+  const { data: savedTasksRes } = useGetSavedTasksQuery();
+  const { data: notifRes } = useGetNotificationsQuery(user?.upazilaId || location.upazilaId);
   const { data: cropsRes } = useGetCropsQuery();
   const { data: favRes } = useGetFavoritesQuery(undefined, { skip: !user });
   const { data: myReviewsRes } = useGetReviewsQuery({ mine: true }, { skip: !user });
@@ -62,6 +77,9 @@ export default function DashboardPage() {
   const [toggleFavorite] = useToggleFavoriteCropMutation();
   const [createReview, { isLoading: submittingReview }] = useCreateReviewMutation();
   const [deleteReview] = useDeleteReviewMutation();
+  const [startCultivation, { isLoading: startingCultivation }] = useStartCultivationMutation();
+  const [updateTaskStatus] = useUpdateTaskStatusMutation();
+  const [markNotifRead] = useMarkNotificationReadMutation();
 
   // Profile form
   const [fullName, setFullName] = useState(user?.fullName || '');
@@ -72,6 +90,14 @@ export default function DashboardPage() {
 
   // Favorite quick-add
   const [favCropToAdd, setFavCropToAdd] = useState('potato');
+
+  // Quick Start Farm / Cultivation state
+  const [quickFarmName, setQuickFarmName] = useState('');
+  const [quickCropSlug, setQuickCropSlug] = useState('potato');
+  const [quickArea, setQuickArea] = useState('1');
+  const [quickUnit, setQuickUnit] = useState<'bigha' | 'decimal' | 'acre' | 'hectare'>('bigha');
+  const [quickPlantDate, setQuickPlantDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [quickCultMsg, setQuickCultMsg] = useState('');
 
   // Review form
   const [reviewCropSlug, setReviewCropSlug] = useState('boro-rice');
@@ -92,9 +118,35 @@ export default function DashboardPage() {
   const top3 = d?.recommendations?.slice(0, 3) ?? [];
   const primaryAdvisory = d?.weatherSnapshot?.advisories?.[0];
   const savedFarms = farmsRes?.data ?? [];
+  const activeFarmCrops = farmCropsRes?.data ?? [];
+  const savedTasks = savedTasksRes?.data ?? [];
+  const upcomingTasks = savedTasks.filter((t: any) => t.status !== 'Completed').slice(0, 6);
+  const notifications = notifRes?.data?.notifications ?? [];
+  const unreadNotifCount = notifRes?.data?.unreadCount ?? 0;
   const allCrops = cropsRes?.data ?? [];
   const favoriteCrops = favRes?.data ?? [];
   const myReviews = (myReviewsRes?.data ?? []).filter((r: any) => !r.isSample);
+
+  const handleQuickStartFarm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setQuickCultMsg('');
+    try {
+      const res = await startCultivation({
+        farmName: quickFarmName.trim() || undefined,
+        upazilaId: user?.upazilaId || location.upazilaId,
+        cropSlug: quickCropSlug,
+        plantingDate: quickPlantDate,
+        area: Number(quickArea) || 1,
+        unit: quickUnit,
+      }).unwrap();
+      setQuickFarmName('');
+      setQuickCultMsg(
+        `খামার ও "${res.farmCrop?.cropNameBn || quickCropSlug}" চাষ শুরু হয়েছে! ${res.tasksCreated || 0}টি কাজ ও ${res.notificationsCreated || 0}টি নোটিফিকেশন যুক্ত হয়েছে।`,
+      );
+    } catch {
+      setQuickCultMsg('খামার শুরু করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -440,21 +492,30 @@ export default function DashboardPage() {
                     ) : (
                       <ul className="space-y-2 text-xs">
                         {favoriteCrops.map((c: any) => (
-                          <li key={c.slug} className="flex items-center justify-between rounded-xl bg-rose-50/70 px-3 py-2">
-                            <Link href={`/crops/${c.slug}`} className="font-bold text-emerald-950 hover:underline">
+                          <li key={c.slug} className="flex items-center justify-between gap-2 rounded-xl bg-rose-50/70 px-3 py-2">
+                            <Link href={`/crops/${c.slug}`} className="min-w-0 flex-1 truncate font-bold text-emerald-950 hover:underline">
                               {c.nameBn} <span className="font-normal text-slate-500">({c.seasons?.join(', ')})</span>
                             </Link>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const res = await toggleFavorite(c.slug).unwrap();
-                                if (res.user) dispatch(updateAuthUser(res.user));
-                              }}
-                              aria-label={`${c.nameBn} সরান`}
-                              className="text-rose-700 hover:text-rose-900"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setQuickCropSlug(c.slug)}
+                                className="rounded-md bg-emerald-700 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
+                              >
+                                চাষ শুরু
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await toggleFavorite(c.slug).unwrap();
+                                  if (res.user) dispatch(updateAuthUser(res.user));
+                                }}
+                                aria-label={`${c.nameBn} সরান`}
+                                className="text-rose-700 hover:text-rose-900"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -544,6 +605,165 @@ export default function DashboardPage() {
                 )}
               </div>
             </section>
+            )}
+
+            {user && (
+              <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                {/* Quick Start Farm / Cultivation & Active Crops */}
+                <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-2 font-extrabold text-emerald-950">
+                      <Tractor className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+                      আমার খামার ও নতুন চাষ শুরু ({formatBnNumber(activeFarmCrops.length)}টি সক্রিয় ফসল)
+                    </h2>
+                    <Link href="/farms" className="text-xs font-bold text-emerald-700 hover:underline">
+                      সব খামার →
+                    </Link>
+                  </div>
+
+                  <form onSubmit={handleQuickStartFarm} className="space-y-2.5 rounded-xl bg-emerald-50/60 p-3.5 text-xs">
+                    <p className="font-bold text-emerald-950">নতুন খামার ও ফসল চাষ শুরু করুন (অটো কাজ ও নোটিফিকেশন পাবেন):</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        placeholder="খামারের নাম (যেমন: বাড়ির পাশের জমি)"
+                        value={quickFarmName}
+                        onChange={(e) => setQuickFarmName(e.target.value)}
+                        className="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs"
+                      />
+                      <SearchableSelect
+                        ariaLabel="চাষের ফসল নির্বাচন"
+                        value={quickCropSlug}
+                        onChange={setQuickCropSlug}
+                        placeholder="ফসল বাছাই..."
+                        searchPlaceholder="আলু, ধান..."
+                        options={[
+                          ...favoriteCrops.map((c: any) => ({
+                            value: c.slug,
+                            label: `❤️ ${c.nameBn} (প্রিয়)`,
+                            imageUrl: c.imageUrl,
+                          })),
+                          ...allCrops
+                            .filter((c: any) => !favoriteCrops.some((f: any) => f.slug === c.slug))
+                            .map((c: any) => ({
+                              value: c.slug,
+                              label: `${c.nameBn} (${c.nameEn})`,
+                              imageUrl: c.imageUrl,
+                            })),
+                        ]}
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        value={quickArea}
+                        onChange={(e) => setQuickArea(e.target.value)}
+                        aria-label="জমির পরিমাণ"
+                        className="rounded-lg border border-emerald-200 bg-white px-2.5 py-2 text-xs"
+                      />
+                      <select
+                        value={quickUnit}
+                        onChange={(e) => setQuickUnit(e.target.value as any)}
+                        aria-label="জমির একক"
+                        className="rounded-lg border border-emerald-200 bg-white px-2 py-2 text-xs"
+                      >
+                        <option value="bigha">বিঘা</option>
+                        <option value="decimal">শতক</option>
+                        <option value="acre">একর</option>
+                        <option value="hectare">হেক্টর</option>
+                      </select>
+                      <input
+                        type="date"
+                        value={quickPlantDate}
+                        onChange={(e) => setQuickPlantDate(e.target.value)}
+                        aria-label="রোপণের তারিখ"
+                        className="rounded-lg border border-emerald-200 bg-white px-2 py-2 text-xs"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={startingCultivation}
+                      className="w-full rounded-xl bg-emerald-700 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-60"
+                    >
+                      {startingCultivation ? 'খামার ও রিমাইন্ডার তৈরি হচ্ছে...' : 'খামার ও ফসল চাষ শুরু করুন'}
+                    </button>
+                    {quickCultMsg && <p className="font-bold text-emerald-900">{quickCultMsg}</p>}
+                  </form>
+
+                  {upcomingTasks.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-slate-700">আসন্ন খামার কাজসমূহ ({formatBnNumber(upcomingTasks.length)}টি):</p>
+                      <ul className="space-y-1.5 text-xs">
+                        {upcomingTasks.map((t: any) => (
+                          <li key={t._id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                            <div className="min-w-0">
+                              <p className="truncate font-bold text-slate-900">{t.cropNameBn}: {t.titleBn}</p>
+                              <p className="text-[11px] text-slate-600">তারিখ: {t.scheduledDate}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => updateTaskStatus({ id: t._id, status: 'Completed' })}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-200"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              সম্পন্ন
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                {/* Personalized Notifications Feed */}
+                <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-2 font-extrabold text-emerald-950">
+                      <Bell className="h-5 w-5 text-amber-600" aria-hidden="true" />
+                      আমার ব্যক্তিগত নোটিফিকেশন ({formatBnNumber(unreadNotifCount)}টি অপঠিত)
+                    </h2>
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                      খামার, প্রিয় ফসল ও আবহাওয়া ভিত্তিক
+                    </span>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                      এখনো কোনো ব্যক্তিগত সতর্কতা নেই — প্রিয় ফসল বা খামার যোগ করলে এখানে আপডেট পাবেন।
+                    </p>
+                  ) : (
+                    <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+                      {notifications.slice(0, 10).map((n: any) => (
+                        <div
+                          key={n._id}
+                          className={`rounded-xl border p-3 text-xs ${
+                            n.read
+                              ? 'border-slate-100 bg-slate-50'
+                              : n.severity === 'critical' || n.severity === 'warning'
+                                ? 'border-amber-300 bg-amber-50/70'
+                                : 'border-emerald-200 bg-emerald-50/50'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-bold text-emerald-950">{n.titleBn}</p>
+                            {!n.read && !String(n._id).startsWith('wx-') && !String(n._id).startsWith('task-') && !String(n._id).startsWith('fav-') && (
+                              <button
+                                type="button"
+                                onClick={() => markNotifRead(n._id)}
+                                className="shrink-0 text-[11px] font-bold text-emerald-700 hover:underline"
+                              >
+                                পঠিত
+                              </button>
+                            )}
+                          </div>
+                          <p className="mt-1 leading-relaxed text-slate-700">{n.messageBn}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
             )}
 
             {user && <ChangePasswordCard />}

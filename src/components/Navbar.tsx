@@ -23,6 +23,7 @@ import {
   Wheat,
   X,
 } from 'lucide-react';
+import { baseApi } from '@/redux/api/baseApi';
 import { useAppDispatch, useAppSelector } from '@/redux/hook';
 import { logout } from '@/redux/features/auth/authSlice';
 import { useGetNotificationsQuery, useMarkNotificationReadMutation } from '@/redux/features/notifications/notificationsApi';
@@ -61,6 +62,7 @@ export function Navbar() {
 
   const handleLogout = () => {
     dispatch(logout());
+    dispatch(baseApi.util.resetApiState());
     setMobileOpen(false);
     router.push('/');
   };
@@ -286,7 +288,7 @@ export function Navbar() {
                   >
                     <p className="font-bold text-emerald-950">{n.titleBn}</p>
                     <p className="mt-0.5 text-slate-600">{n.messageBn}</p>
-                    {!n.read && !String(n._id).startsWith('wx-') && !String(n._id).startsWith('task-') && (
+                    {!n.read && !String(n._id).startsWith('wx-') && !String(n._id).startsWith('task-') && !String(n._id).startsWith('fav-') && (
                       <button
                         type="button"
                         onClick={() => markRead(n._id)}

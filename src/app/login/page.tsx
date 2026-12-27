@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Eye, EyeOff, LogIn, Sprout } from 'lucide-react';
+import { baseApi } from '@/redux/api/baseApi';
 import { useAppDispatch } from '@/redux/hook';
 import { useLoginMutation } from '@/redux/features/auth/authApi';
 import { setUser } from '@/redux/features/auth/authSlice';
@@ -23,6 +24,7 @@ export default function LoginPage() {
     setErrorMsg('');
     try {
       const res = await login({ identifier, password }).unwrap();
+      dispatch(baseApi.util.resetApiState());
       dispatch(setUser({ user: res.user, token: res.token }));
       router.push('/dashboard');
     } catch (err: any) {
